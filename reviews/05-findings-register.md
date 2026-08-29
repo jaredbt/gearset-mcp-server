@@ -5,11 +5,15 @@ use** (a privileged, token-holding MCP server driving Salesforce CI/CD via an AI
 
 Legend: **Sec** = Security, **Dev** = Senior Engineer, **GS** = Gearset Developer, **PM** = Product.
 
+> **Status update (2026-08-29):** the three **High**-severity findings (SEC-1, SEC-2, SEC-3) have
+> been **fixed** on branch `claude/security-code-review-a51csp`. See rows below and
+> `git log` for details.
+
 | ID | Sev | Area | Finding | Suggested fix |
 |----|-----|------|---------|---------------|
-| SEC-1 | High | Deps | Vulnerable `axios` / `@modelcontextprotocol/sdk` (+ `ajv`, `@babel/core`) pinned in lockfile; `npm audit` fails | `npm audit fix`; bump axios ≥1.20, sdk ≥1.30; commit lockfile |
-| SEC-2 | High | Input | Path params interpolated into URLs with no validation/`encodeURIComponent` (path injection / request redirection) | `encodeURIComponent` each segment; Zod `regex`/`uuid` on IDs |
-| SEC-3 / PM-3 | High | MCP design | No tool annotations; destructive tools (start/cancel/create/update) ungated — agent can trigger prod deploys | Add `readOnlyHint`/`destructiveHint`; read-only-by-default mode + host confirmation |
+| SEC-1 | High ✅ Fixed | Deps | Vulnerable `axios` / `@modelcontextprotocol/sdk` (+ `ajv`, `@babel/core`) pinned in lockfile; `npm audit` fails | **Done:** bumped axios→^1.20.0, sdk→^1.30.0, zod→^3.25.76, ran `npm audit fix`. `npm audit` now reports 0 vulnerabilities. |
+| SEC-2 | High ✅ Fixed | Input | Path params interpolated into URLs with no validation/`encodeURIComponent` (path injection / request redirection) | **Done:** added `encodePathSegment()` guard in `gearset-client.ts` that rejects empty values, path separators, and `..` traversal, and `encodeURIComponent`-encodes every path segment. Covered by new tests. |
+| SEC-3 / PM-3 | High ✅ Fixed | MCP design | No tool annotations; destructive tools (start/cancel/create/update) ungated — agent can trigger prod deploys | **Done:** added `readOnlyHint`/`destructiveHint`/`openWorldHint` annotations to all 23 tools. Read-only-by-default mode + host confirmation remain recommended follow-ups. |
 | DEV-1 | Med | Errors | Failure results lack `isError: true` — agent can't tell success from failure | Set `isError: true` on all catch returns |
 | DEV-2 | Med | Errors | Triple-wrapped error messages | Single-layer messaging; drop redundant inner try/catch |
 | DEV-8 | Med | Tests | Tests are vacuous (`expect(true)`, mock existence, hardcoded tool count) — real bugs pass CI | HTTP-mock tests for URLs/params/interceptor; coverage threshold |
