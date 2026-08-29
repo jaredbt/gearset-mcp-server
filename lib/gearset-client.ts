@@ -7,6 +7,30 @@
 
 import axios, { AxiosInstance, AxiosError } from 'axios';
 
+/**
+ * Encode a value for safe inclusion as a single URL path segment.
+ *
+ * Path parameters (job IDs, pipeline IDs, operation IDs, etc.) are interpolated
+ * directly into request URLs. Without encoding, a value containing `/`, `..`,
+ * `?`, `#`, or other control characters could traverse to a different endpoint
+ * or smuggle query parameters (path-injection / request-redirection). Since these
+ * values can originate from an LLM (which may be influenced by untrusted data),
+ * every segment is validated and percent-encoded before it reaches axios.
+ */
+function encodePathSegment(value: string, paramName: string): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error(`Invalid ${paramName}: a non-empty string is required`);
+  }
+  // Reject path separators and traversal sequences outright for a clearer error
+  // than a silently redirected request.
+  if (value.includes('/') || value.includes('\\') || value.includes('..')) {
+    throw new Error(
+      `Invalid ${paramName}: must not contain path separators or traversal sequences`
+    );
+  }
+  return encodeURIComponent(value);
+}
+
 // Automation API v1 interfaces based on official specification
 
 // Continuous Integration Job types
@@ -587,7 +611,7 @@ export class GearsetClient {
   async getCIJobStatus(jobId: string): Promise<ContinuousIntegrationJobStatus> {
     try {
       const response = await this.automationClient.get<ContinuousIntegrationJobStatus>(
-        `/continuous-integration-jobs/${jobId}/status`
+        `/continuous-integration-jobs/${encodePathSegment(jobId, 'jobId')}/status`
       );
       return response.data;
     } catch (error) {
@@ -604,7 +628,7 @@ export class GearsetClient {
   ): Promise<ContinuousIntegrationRunRequest> {
     try {
       const response = await this.automationClient.post<ContinuousIntegrationRunRequest>(
-        `/continuous-integration-jobs/${jobId}/run-requests`,
+        `/continuous-integration-jobs/${encodePathSegment(jobId, 'jobId')}/run-requests`,
         body || {} // Empty body or provided body
       );
       return response.data;
@@ -622,7 +646,7 @@ export class GearsetClient {
   ): Promise<ContinuousIntegrationRunStatus> {
     try {
       const response = await this.automationClient.get<ContinuousIntegrationRunStatus>(
-        `/continuous-integration-jobs/${jobId}/run-requests/${runRequestId}`
+        `/continuous-integration-jobs/${encodePathSegment(jobId, 'jobId')}/run-requests/${encodePathSegment(runRequestId, 'runRequestId')}`
       );
       return response.data;
     } catch (error) {
@@ -635,7 +659,9 @@ export class GearsetClient {
    */
   async cancelCIJob(jobId: string): Promise<void> {
     try {
-      await this.automationClient.post(`/continuous-integration-jobs/${jobId}/cancel`);
+      await this.automationClient.post(
+        `/continuous-integration-jobs/${encodePathSegment(jobId, 'jobId')}/cancel`
+      );
     } catch (error) {
       throw new Error(`Failed to cancel CI job: ${error}`);
     }
@@ -647,7 +673,7 @@ export class GearsetClient {
   async getUnitTestJobStatus(jobId: string): Promise<UnitTestJobStatus> {
     try {
       const response = await this.automationClient.get<UnitTestJobStatus>(
-        `/unit-testing-jobs/${jobId}/status`
+        `/unit-testing-jobs/${encodePathSegment(jobId, 'jobId')}/status`
       );
       return response.data;
     } catch (error) {
@@ -661,7 +687,7 @@ export class GearsetClient {
   async startUnitTestJob(jobId: string): Promise<UnitTestRunRequest> {
     try {
       const response = await this.automationClient.post<UnitTestRunRequest>(
-        `/unit-testing-jobs/${jobId}/run-requests`,
+        `/unit-testing-jobs/${encodePathSegment(jobId, 'jobId')}/run-requests`,
         {} // Empty body as per API docs
       );
       return response.data;
@@ -676,7 +702,7 @@ export class GearsetClient {
   async getUnitTestJobRunStatus(jobId: string, runRequestId: string): Promise<UnitTestRunStatus> {
     try {
       const response = await this.automationClient.get<UnitTestRunStatus>(
-        `/unit-testing-jobs/${jobId}/run-requests/${runRequestId}`
+        `/unit-testing-jobs/${encodePathSegment(jobId, 'jobId')}/run-requests/${encodePathSegment(runRequestId, 'runRequestId')}`
       );
       return response.data;
     } catch (error) {
@@ -690,7 +716,7 @@ export class GearsetClient {
   async cancelUnitTestJob(jobId: string): Promise<UnitTestRunRequest> {
     try {
       const response = await this.automationClient.post<UnitTestRunRequest>(
-        `/unit-testing-jobs/${jobId}/cancel`
+        `/unit-testing-jobs/${encodePathSegment(jobId, 'jobId')}/cancel`
       );
       return response.data;
     } catch (error) {
@@ -707,7 +733,7 @@ export class GearsetClient {
   ): Promise<ExternalTestRunIds> {
     try {
       const response = await this.automationClient.post<ExternalTestRunIds>(
-        `/continuous-integration-runs/${ciRunId}/external-test-runs`,
+        `/continuous-integration-runs/${encodePathSegment(ciRunId, 'ciRunId')}/external-test-runs`,
         data
       );
       return response.data;
@@ -726,7 +752,7 @@ export class GearsetClient {
   ): Promise<void> {
     try {
       await this.automationClient.put(
-        `/continuous-integration-runs/${ciRunId}/external-test-runs/${externalTestRunId}`,
+        `/continuous-integration-runs/${encodePathSegment(ciRunId, 'ciRunId')}/external-test-runs/${encodePathSegment(externalTestRunId, 'externalTestRunId')}`,
         data
       );
     } catch (error) {
@@ -819,7 +845,7 @@ export class GearsetClient {
       }
 
       const response = await this.reportingClient.post<OperationAcceptedResponse>(
-        `/lead-time/${pipelineId}`,
+        `/lead-time/${encodePathSegment(pipelineId, 'pipelineId')}`,
         {},
         { params }
       );
@@ -844,7 +870,7 @@ export class GearsetClient {
       };
 
       const response = await this.reportingClient.post<OperationAcceptedResponse>(
-        `/lead-time/${pipelineId}/aggregate`,
+        `/lead-time/${encodePathSegment(pipelineId, 'pipelineId')}/aggregate`,
         {},
         { params }
       );
@@ -868,7 +894,7 @@ export class GearsetClient {
       };
 
       const response = await this.reportingClient.post<OperationAcceptedResponse>(
-        `/change-failure-rate/${environmentId}`,
+        `/change-failure-rate/${encodePathSegment(environmentId, 'environmentId')}`,
         {},
         { params }
       );
@@ -893,7 +919,7 @@ export class GearsetClient {
       };
 
       const response = await this.reportingClient.post<OperationAcceptedResponse>(
-        `/change-failure-rate/${environmentId}/aggregate`,
+        `/change-failure-rate/${encodePathSegment(environmentId, 'environmentId')}/aggregate`,
         {},
         { params }
       );
@@ -917,7 +943,7 @@ export class GearsetClient {
       };
 
       const response = await this.reportingClient.post<OperationAcceptedResponse>(
-        `/time-to-restore/${environmentId}`,
+        `/time-to-restore/${encodePathSegment(environmentId, 'environmentId')}`,
         {},
         { params }
       );
@@ -942,7 +968,7 @@ export class GearsetClient {
       };
 
       const response = await this.reportingClient.post<OperationAcceptedResponse>(
-        `/time-to-restore/${environmentId}/aggregate`,
+        `/time-to-restore/${encodePathSegment(environmentId, 'environmentId')}/aggregate`,
         {},
         { params }
       );
@@ -967,7 +993,7 @@ export class GearsetClient {
       };
 
       const response = await this.reportingClient.post<OperationAcceptedResponse>(
-        `/continuous-integration/job/${jobId}/runs`,
+        `/continuous-integration/job/${encodePathSegment(jobId, 'jobId')}/runs`,
         {},
         { params }
       );
@@ -983,7 +1009,7 @@ export class GearsetClient {
   async getOperationStatus(operationId: string): Promise<OperationStatusResponse> {
     try {
       const response = await this.reportingClient.get<OperationStatusResponse>(
-        `/operation/${operationId}/status`
+        `/operation/${encodePathSegment(operationId, 'operationId')}/status`
       );
       return response.data;
     } catch (error) {
@@ -997,7 +1023,7 @@ export class GearsetClient {
   async getOperationResult(operationId: string): Promise<OperationResult> {
     try {
       const response = await this.reportingClient.get<OperationResult>(
-        `/operation/${operationId}/result`
+        `/operation/${encodePathSegment(operationId, 'operationId')}/result`
       );
       return response.data;
     } catch (error) {
@@ -1060,7 +1086,7 @@ export class GearsetClient {
       };
 
       const response = await this.auditClient.get<ContinuousIntegrationJobsResponse>(
-        `/continuous-integration/job/${jobId}/runs`,
+        `/continuous-integration/job/${encodePathSegment(jobId, 'jobId')}/runs`,
         { params }
       );
       return response.data.Runs;
@@ -1167,7 +1193,7 @@ export class GearsetClient {
       };
 
       const response = await this.auditClient.get<{ History: PipelineEditHistoryItem[] }>(
-        `/pipeline/${pipelineId}/edit-history`,
+        `/pipeline/${encodePathSegment(pipelineId, 'pipelineId')}/edit-history`,
         { params }
       );
       return response.data.History || [];

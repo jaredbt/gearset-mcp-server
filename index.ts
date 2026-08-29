@@ -39,6 +39,37 @@ const server = new McpServer({
 });
 
 // =============================================================================
+// TOOL ANNOTATIONS
+// =============================================================================
+// MCP tool annotations are behavioral hints that let a host decide how much
+// scrutiny an action needs (e.g. require human confirmation before a
+// destructive one). Every tool below is annotated so clients can distinguish
+// read-only queries from state-changing and destructive operations. All tools
+// reach the external Gearset API, so `openWorldHint` is always true.
+
+// Read-only: retrieves data / status without changing any Gearset resource.
+const READ_ONLY_ANNOTATIONS = {
+  readOnlyHint: true,
+  openWorldHint: true,
+} as const;
+
+// Destructive: starts, cancels, or overwrites a resource. Hosts should treat
+// these as high-impact (e.g. starting a CI job can trigger a production
+// Salesforce deployment) and are encouraged to require explicit confirmation.
+const DESTRUCTIVE_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  openWorldHint: true,
+} as const;
+
+// Mutating but additive: creates new state without destroying existing data.
+const MUTATING_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  openWorldHint: true,
+} as const;
+
+// =============================================================================
 // CI/CD JOBS - Core continuous integration and deployment tools
 // =============================================================================
 
@@ -46,6 +77,7 @@ server.registerTool(
   'get_ci_job_status',
   {
     title: 'Get CI Job Status',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get the current status of a Gearset continuous integration job',
     inputSchema: {
       jobId: z.string().describe('The CI job ID to check status for'),
@@ -81,6 +113,7 @@ server.registerTool(
   'start_ci_job',
   {
     title: 'Start CI Job',
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     description: 'Start a Gearset continuous integration job',
     inputSchema: {
       jobId: z.string().describe('The CI job ID to start'),
@@ -115,6 +148,7 @@ server.registerTool(
   'get_job_run_status',
   {
     title: 'Get Job Run Status',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get the status of a specific CI job run',
     inputSchema: {
       jobId: z.string().describe('The CI job ID'),
@@ -150,6 +184,7 @@ server.registerTool(
   'list_ci_jobs',
   {
     title: 'List CI Jobs',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'List all available Gearset CI jobs',
     inputSchema: {
       limit: z.number().optional().describe('Maximum number of jobs to return'),
@@ -184,6 +219,7 @@ server.registerTool(
   'cancel_ci_job',
   {
     title: 'Cancel CI Job',
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     description: 'Cancel a running CI job',
     inputSchema: {
       jobId: z.string().describe('The CI job ID to cancel'),
@@ -222,6 +258,7 @@ server.registerTool(
   'get_deployment_frequency',
   {
     title: 'Get Deployment Frequency',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get deployment frequency data and metrics from the Reporting API',
     inputSchema: {
       StartDate: z.string().describe('Start date in UTC format (e.g., 2024-01-01T00:00:00Z)'),
@@ -286,6 +323,7 @@ server.registerTool(
   'get_lead_time_for_changes',
   {
     title: 'Get Lead Time for Changes',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get lead time for changes data and metrics from the Reporting API',
     inputSchema: {
       pipelineId: z.string().describe('Pipeline ID (required, passed as path parameter)'),
@@ -350,6 +388,7 @@ server.registerTool(
   'get_change_failure_rate',
   {
     title: 'Get Change Failure Rate',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get change failure rate data from the Reporting API',
     inputSchema: {
       environmentId: z.string().describe('Environment ID (required, passed as path parameter)'),
@@ -404,6 +443,7 @@ server.registerTool(
   'get_time_to_restore',
   {
     title: 'Get Time to Restore',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get time to restore data from the Reporting API',
     inputSchema: {
       environmentId: z.string().describe('Environment ID (required, passed as path parameter)'),
@@ -459,6 +499,7 @@ server.registerTool(
   'get_operation_status',
   {
     title: 'Get Operation Status',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get the status of a reporting API operation',
     inputSchema: {
       operationId: z.string().describe('The operation ID to check status for'),
@@ -493,6 +534,7 @@ server.registerTool(
   'get_operation_result',
   {
     title: 'Get Operation Result',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get the result of a completed reporting API operation',
     inputSchema: {
       operationId: z.string().describe('The operation ID to get results for'),
@@ -531,6 +573,7 @@ server.registerTool(
   'get_deployment_audit',
   {
     title: 'Get Deployment Audit',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get deployment audit data from the Audit API',
     inputSchema: {
       StartDate: z.string().describe('Start date/time in UTC format (e.g., 2024-01-01T00:00:00Z)'),
@@ -573,6 +616,7 @@ server.registerTool(
   'get_all_ci_job_runs_via_reporting',
   {
     title: 'Get All CI Job Runs (Reporting API)',
+    annotations: READ_ONLY_ANNOTATIONS,
     description:
       'Get ALL CI job runs data using the Reporting API (async operation) - includes manually triggered, scheduled, and webhook runs',
     inputSchema: {
@@ -611,6 +655,7 @@ server.registerTool(
   'get_manual_ci_job_runs_via_audit',
   {
     title: 'Get Manual CI Job Runs (Audit API)',
+    annotations: READ_ONLY_ANNOTATIONS,
     description:
       'Get manually triggered CI job runs from the Audit API (requires Teams/Enterprise license) - only runs where user clicked "play" button',
     inputSchema: {
@@ -649,6 +694,7 @@ server.registerTool(
   'get_anonymous_apex_audit',
   {
     title: 'Get Anonymous Apex Audit',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get anonymous Apex execution audit data from the Audit API',
     inputSchema: {
       StartDate: z.string().describe('Start date/time in UTC format (e.g., 2024-01-01T00:00:00Z)'),
@@ -687,6 +733,7 @@ server.registerTool(
   'get_pipeline_edit_history',
   {
     title: 'Get Pipeline Edit History',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get edit history for a specified pipeline from the Audit API',
     inputSchema: {
       pipelineId: z.string().describe('The pipeline ID to get edit history for'),
@@ -724,6 +771,7 @@ server.registerTool(
   'get_audit_events',
   {
     title: 'Get Audit Events',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get audit events for CI jobs using the Audit API (legacy method)',
     inputSchema: {
       resourceId: z
@@ -766,6 +814,7 @@ server.registerTool(
   'get_unit_test_job_status',
   {
     title: 'Get Unit Test Job Status',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get the current status of a unit testing job',
     inputSchema: {
       jobId: z.string().describe('The unit testing job ID to check status for'),
@@ -800,6 +849,7 @@ server.registerTool(
   'start_unit_test_job',
   {
     title: 'Start Unit Test Job',
+    annotations: MUTATING_ANNOTATIONS,
     description: 'Start a unit testing job',
     inputSchema: {
       jobId: z.string().describe('The unit testing job ID to start'),
@@ -834,6 +884,7 @@ server.registerTool(
   'get_unit_test_job_run_status',
   {
     title: 'Get Unit Test Job Run Status',
+    annotations: READ_ONLY_ANNOTATIONS,
     description: 'Get the status of a specific unit test job run',
     inputSchema: {
       jobId: z.string().describe('The unit testing job ID'),
@@ -869,6 +920,7 @@ server.registerTool(
   'cancel_unit_test_job',
   {
     title: 'Cancel Unit Test Job',
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     description: 'Cancel a running unit testing job',
     inputSchema: {
       jobId: z.string().describe('The unit testing job ID to cancel'),
@@ -907,6 +959,7 @@ server.registerTool(
   'create_external_test_run',
   {
     title: 'Create External Test Run',
+    annotations: MUTATING_ANNOTATIONS,
     description: 'Create an external test run for a CI job run',
     inputSchema: {
       ciRunId: z.string().describe('The CI job run ID'),
@@ -982,6 +1035,7 @@ server.registerTool(
   'update_external_test_run',
   {
     title: 'Update External Test Run',
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     description: 'Update an external test run for a CI job run',
     inputSchema: {
       ciRunId: z.string().describe('The CI job run ID'),
